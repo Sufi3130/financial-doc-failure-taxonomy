@@ -30,11 +30,14 @@ if str(REPO_ROOT) not in sys.path:
 # pytest the package import `app.service` is used instead; both reach the same file.)
 try:
     import service  # noqa: E402
+    import dashboard_data as dd  # noqa: E402
 except ModuleNotFoundError:  # pragma: no cover - imported as a package (tests)
     from app import service  # noqa: E402
+    from app import dashboard_data as dd  # noqa: E402
 from src.extraction import FIELDS  # noqa: E402
 
-st.set_page_config(page_title="Receipt extraction — failure taxonomy", page_icon="🧾", layout="wide")
+st.set_page_config(page_title="Receipt extraction — failure taxonomy", page_icon="🧾",
+                   layout="wide", initial_sidebar_state="expanded")
 
 MODEL_LABELS = {
     "phi3": "Phi-3-mini",
@@ -47,53 +50,138 @@ _PROMPT_DESC = {"v1": "baseline", "v2": "disambiguation rules"}
 
 _CSS = """
 <style>
+/* Dark theme matching the artifact mockup — bright teal on deep slate.
+   Tokens kept near the top so palette tweaks stay in one place. */
+:root {
+  --bg: #0B1220;
+  --panel: #111827;
+  --border: #1F2937;
+  --text: #E5E7EB;
+  --muted: #9CA3AF;
+  --accent: #2DD4BF;
+  --accent-soft: rgba(45,212,191,0.14);
+  --track: #1F2937;
+  --code: #0F172A;
+  --shadow: 0 1px 2px rgba(0,0,0,0.25);
+}
+
 [data-testid="stToolbar"], [data-testid="stDecoration"], footer {display: none !important;}
 [data-testid="stHeader"] {background: transparent;}
 .block-container {padding-top: 2.2rem; padding-bottom: 3rem; max-width: 1280px;}
 
 /* sidebar */
-[data-testid="stSidebar"] {background: #080a0f; border-right: 1px solid rgba(255,255,255,0.06);}
+[data-testid="stSidebar"] {background: var(--panel); border-right: 1px solid var(--border);}
 [data-testid="stSidebar"] .block-container {padding-top: 1.1rem;}
-.logo {display:flex; align-items:center; gap:10px; font-weight:800; font-size:1.2rem; margin-bottom:10px;}
-.logo .mark {background:linear-gradient(135deg,#6366f1,#22d3ee); width:34px; height:34px;
-  border-radius:10px; display:flex; align-items:center; justify-content:center; font-size:1.05rem;}
-.badge {display:inline-flex; align-items:center; gap:6px; background:rgba(34,197,94,0.12);
-  color:#4ade80; border:1px solid rgba(34,197,94,0.3); padding:3px 10px; border-radius:999px; font-size:0.78rem;}
+.logo {display:flex; align-items:center; gap:10px; font-weight:700; font-size:1.05rem; margin-bottom:10px; color:var(--text);}
+.logo .mark {background:var(--accent); width:28px; height:28px; border-radius:7px;
+  display:flex; align-items:center; justify-content:center; font-size:0.95rem; color:#fff; font-weight:700;}
+.badge {display:inline-flex; align-items:center; gap:6px; background:var(--accent-soft);
+  color:var(--accent); border:1px solid var(--accent); padding:3px 10px; border-radius:999px; font-size:0.78rem; font-weight:600;}
 [data-testid="stSidebar"] .stButton button {text-align:left; justify-content:flex-start; border:none;
-  background:transparent; font-weight:600; border-radius:10px; padding:8px 12px;}
-[data-testid="stSidebar"] .stButton button:hover {background:rgba(255,255,255,0.05);}
-[data-testid="stSidebar"] .stButton button[kind="primary"] {background:rgba(99,102,241,0.18); color:#c7d2fe;}
+  background:transparent; color:var(--text); font-weight:500; border-radius:6px; padding:8px 12px;}
+[data-testid="stSidebar"] .stButton button:hover {background:var(--track);}
+[data-testid="stSidebar"] .stButton button[kind="primary"] {background:var(--accent-soft); color:var(--accent); font-weight:600;}
 
-/* metric cards */
+/* metric cards — Langfuse-style clean tile */
 [data-testid="stMetric"] {
-  background: linear-gradient(180deg, rgba(99,102,241,0.08), rgba(99,102,241,0.02));
-  border: 1px solid rgba(99,102,241,0.18); border-radius: 14px; padding: 14px 18px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 14px 18px;
+  box-shadow: var(--shadow);
 }
-[data-testid="stMetricLabel"] p {opacity:0.7; font-size:0.74rem; text-transform:uppercase; letter-spacing:0.05em;}
+[data-testid="stMetricLabel"] p {color:var(--muted); font-size:0.74rem; text-transform:uppercase; letter-spacing:0.05em; font-weight:600;}
+[data-testid="stMetricValue"] {font-variant-numeric: tabular-nums; letter-spacing:-0.01em;}
 
 /* bordered containers -> cards */
 [data-testid="stVerticalBlockBorderWrapper"] {
-  background:#121722; border:1px solid rgba(255,255,255,0.07); border-radius:16px; padding:8px 6px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 6px;
+  box-shadow: var(--shadow);
 }
 
 /* buttons, inputs */
-.stButton button {border-radius:10px; font-weight:600;}
-.stButton button[kind="primary"] {background:#6366f1; border:none;}
-[data-testid="stDataFrame"] {border-radius:12px; overflow:hidden;}
+.stButton button {border-radius:8px; font-weight:600;}
+.stButton button[kind="primary"] {background:var(--accent); border:none; color:#fff;}
+.stButton button[kind="primary"]:hover {background:#0d6961;}
+[data-testid="stDataFrame"] {border-radius:10px; overflow:hidden; border:1px solid var(--border);}
 
-h1 {font-weight:800; letter-spacing:-0.02em;}
-h2,h3 {letter-spacing:-0.01em;}
-.hero-sub {opacity:0.68; font-size:1.0rem; margin-top:-8px;}
+h1 {font-weight:700; letter-spacing:-0.02em; color:var(--text);}
+h2,h3 {letter-spacing:-0.01em; color:var(--text);}
+.hero-sub {color:var(--muted); font-size:1.0rem; margin-top:-8px;}
 
-/* pipeline diagram */
+/* pipeline diagram (kept for Extract page intros) */
 .pipeline {display:flex; align-items:stretch; gap:10px; flex-wrap:wrap; margin:10px 0 4px;}
-.pipeline .stage {background:#121722; border:1px solid rgba(255,255,255,0.08); border-radius:14px;
-  padding:14px 16px; min-width:118px; flex:1;}
+.pipeline .stage {background:var(--panel); border:1px solid var(--border); border-radius:10px;
+  padding:14px 16px; min-width:118px; flex:1; box-shadow: var(--shadow);}
 .pipeline .stage .ic {font-size:1.45rem;}
-.pipeline .stage .nm {font-weight:700; margin-top:6px;}
-.pipeline .stage small {opacity:0.6;}
-.pipeline .arrow {display:flex; align-items:center; color:#6366f1; font-size:1.3rem; padding:0 2px;}
-.feature h4 {margin:2px 0 4px;}
+.pipeline .stage .nm {font-weight:700; margin-top:6px; color:var(--text);}
+.pipeline .stage small {color:var(--muted);}
+.pipeline .arrow {display:flex; align-items:center; color:var(--accent); font-size:1.3rem; padding:0 2px;}
+.feature h4 {margin:2px 0 4px; color:var(--text);}
+
+/* dashboard chrome */
+.nav-title {font-size: 10.5px; color: var(--muted); letter-spacing: 0.06em; font-weight: 700; margin: 10px 0 4px;}
+.note {background: var(--accent-soft); border: 1px solid var(--accent);
+  color: var(--accent); padding: 10px 14px; border-radius: 8px; font-size: 13.5px;}
+
+/* overview bar chart */
+.bars-grid {display: grid; grid-template-columns: minmax(180px, 220px) 1fr 60px;
+  gap: 10px; align-items: center;}
+.bname {font-size: 13.5px; display: flex; align-items: center; gap: 8px;}
+.bpct {font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); text-align: right; font-weight: 600;}
+.stage-tag {font-size: 10px; padding: 2px 6px; border-radius: 999px; font-weight: 700;
+  letter-spacing: 0.04em; text-transform: uppercase;}
+.stage-tag.ocr {background: rgba(251,191,36,0.15); color: #FBBF24;}
+.stage-tag.llm {background: rgba(129,140,248,0.15); color: #A5B4FC;}
+.track {height: 10px; background: var(--track); border-radius: 999px; overflow: hidden;}
+.track .fill {height: 100%; background: var(--accent); border-radius: 999px;}
+.stack {height: 10px; background: var(--track); border-radius: 999px; overflow: hidden; display: flex;}
+.stack .seg {height: 100%;}
+.stack .stack-rest {height: 100%;}
+
+.engine-legend {display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px;}
+.engine-legend span {display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted);}
+.engine-legend i {width: 10px; height: 10px; border-radius: 2px; display: inline-block;}
+
+/* model totals bar list */
+.model-bars {display: flex; flex-direction: column; gap: 8px;}
+.mrow {display: grid; grid-template-columns: 140px 1fr 110px; gap: 10px; align-items: center;}
+.mname {font-size: 13.5px; font-weight: 600;}
+.mtrack {height: 10px; background: var(--track); border-radius: 999px; overflow: hidden;}
+.mfill {height: 100%; border-radius: 999px;}
+.mpct {font-variant-numeric: tabular-nums; font-size: 12.5px; color: var(--muted); text-align: right;}
+
+/* compare page */
+:root {--c-a: #2DD4BF; --c-b: #FBBF24;}
+.cmp-pair {display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: baseline; margin-top: 6px;}
+.cmp-pair .side {font-variant-numeric: tabular-nums; font-size: 22px; font-weight: 700;}
+.cmp-pair .side.a {color: var(--c-a);}
+.cmp-pair .side.b {color: var(--c-b); text-align: right;}
+.cmp-pair .diff {font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: 0.04em;
+  padding: 2px 8px; border-radius: 999px; background: var(--track);}
+
+.grouped-grid {display: grid; grid-template-columns: minmax(150px, 200px) 1fr 90px;
+  gap: 10px; align-items: center;}
+.gname {font-size: 13.5px;}
+.gpair {display: flex; flex-direction: column; gap: 4px;}
+.gbar {height: 8px; background: var(--track); border-radius: 999px; overflow: hidden;}
+.gbar .gfill {height: 100%; border-radius: 999px;}
+.gbar.a .gfill {background: var(--c-a);}
+.gbar.b .gfill {background: var(--c-b);}
+.gvals {display: flex; justify-content: space-between; font-size: 12.5px;
+  font-variant-numeric: tabular-nums; font-weight: 600;}
+.gvals .a {color: var(--c-a);} .gvals .b {color: var(--c-b);}
+
+/* browse sample cards */
+.sample-head {display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;}
+.pin {font-size: 11px; font-family: ui-monospace, Menlo, Consolas, monospace;
+  padding: 2px 8px; border-radius: 999px; background: var(--track); color: var(--muted); font-weight: 600;}
+.tag {font-size: 10px; padding: 2px 8px; border-radius: 999px; background: rgba(129,140,248,0.15);
+  color: #A5B4FC; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;}
+.tag.warn {background: rgba(251,191,36,0.15); color: #FBBF24;}
 </style>
 """
 
@@ -366,9 +454,10 @@ def tab_extract():
 
 # ------------------------------------------------------------------ Tab 2: Compare models
 def tab_compare():
-    hero("Compare models",
-         "Run one receipt through several models at once and compare the output, correctness, failure "
-         "category and speed. The VLM reads the image directly (no OCR) and is slow on CPU.")
+    hero("Live model comparison",
+         "Run one receipt through several models right now and compare the output, correctness, failure "
+         "category and speed. The VLM reads the image directly (no OCR) and is slow on CPU. "
+         "For the aggregate benchmark across the datasets, use the Compare page instead.")
 
     record = pick_receipt("cmp", allow_upload=True, label_inputs=True)
     chosen = st.multiselect("Models", ALL_MODELS, default=service.TEXT_MODELS,
@@ -612,15 +701,26 @@ def hero(title, subtitle):
     st.write("")
 
 
-NAV = [("Home", "🏠"), ("Extract", "🔍"), ("Compare", "⚖️"), ("Evaluate", "📊")]
+NAV = [("Overview", "📈"), ("Compare", "⚖️"), ("Browse", "🔎"),
+       ("Extract", "🧪"), ("Live compare", "🏁"), ("Evaluate", "📊")]
 
 
 def current_page():
     """The page is kept in the URL (?page=...) so a refresh stays put and the
     browser Back/Forward buttons move between pages."""
     valid = {name for name, _ in NAV}
-    page = st.query_params.get("page", "Home")
-    return page if page in valid else "Home"
+    page = st.query_params.get("page", "Overview")
+    return page if page in valid else "Overview"
+
+
+def current_dataset():
+    ds = st.query_params.get("ds", "SROIE")
+    return ds if ds in dd.DATASETS else "SROIE"
+
+
+def current_engine():
+    eng = st.query_params.get("eng", "paddleocr")
+    return eng if eng in dd.ENGINES else "paddleocr"
 
 
 def go(page):
@@ -628,81 +728,413 @@ def go(page):
     st.rerun()
 
 
+def set_ds(ds):
+    st.query_params["ds"] = ds
+    st.rerun()
+
+
+def set_eng(eng):
+    st.query_params["eng"] = eng
+    st.rerun()
+
+
 def sidebar():
     with st.sidebar:
-        st.markdown('<div class="logo"><div class="mark">🧾</div> ReceiptIE</div>', unsafe_allow_html=True)
+        st.markdown('<div class="logo"><div class="mark">F</div> Failure Taxonomy</div>',
+                    unsafe_allow_html=True)
         st.markdown('<span class="badge">● Runs locally</span>', unsafe_allow_html=True)
         st.write("")
+
+        st.markdown('<p class="nav-title">PAGES</p>', unsafe_allow_html=True)
         current = current_page()
         for name, icon in NAV:
             if st.button(f"{icon}  {name}", key=f"nav_{name}", use_container_width=True,
                          type="primary" if current == name else "secondary"):
                 go(name)
+
+        # Dataset + engine chips only matter on the dashboard pages
+        if current in {"Overview", "Compare", "Browse"}:
+            st.write("")
+            st.markdown('<p class="nav-title">DATASET</p>', unsafe_allow_html=True)
+            ds = current_dataset()
+            c = st.columns(len(dd.DATASETS))
+            for i, name in enumerate(dd.DATASETS):
+                if c[i].button(name, key=f"ds_{name}", use_container_width=True,
+                               type="primary" if ds == name else "secondary"):
+                    set_ds(name)
+
+            if current in {"Overview", "Compare"}:
+                st.markdown('<p class="nav-title">OCR ENGINE</p>', unsafe_allow_html=True)
+                eng = current_engine()
+                c = st.columns(len(dd.ENGINES))
+                for i, name in enumerate(dd.ENGINES):
+                    if c[i].button(dd.ENGINE_LABELS[name], key=f"eng_{name}",
+                                   use_container_width=True,
+                                   type="primary" if eng == name else "secondary"):
+                        set_eng(name)
+
         st.divider()
         st.caption("**Privacy:** the server binds to `localhost`, telemetry is off, and uploads are "
                    "processed in a temporary folder — nothing leaves this machine.")
         st.caption("BSc thesis · ELTE · models run on CPU (first load and the VLM are slow).")
 
 
-def home():
-    st.markdown("# 🧾 Receipt extraction")
-    st.markdown('<p class="hero-sub">Small quantized LLMs for financial-document information extraction '
-                '— a local, GDPR-compliant pipeline with a failure taxonomy.</p>', unsafe_allow_html=True)
+def topnav():
+    """A page navigation bar across the top of the content area. Mirrors the
+    sidebar nav so pages stay reachable even when the sidebar is collapsed
+    (e.g. on a narrow window, where the sidebar's expand control is hidden)."""
+    current = current_page()
+    cols = st.columns(len(NAV))
+    for col, (name, icon) in zip(cols, NAV):
+        if col.button(f"{icon} {name}", key=f"top_{name}", use_container_width=True,
+                      type="primary" if current == name else "secondary"):
+            go(name)
+
+    # Dataset / engine selectors for the dashboard pages (also sidebar-independent)
+    if current in {"Overview", "Compare", "Browse"}:
+        ds = current_dataset()
+        left, right = st.columns([1, 1])
+        with left:
+            cds = st.columns(len(dd.DATASETS) + 1)
+            cds[0].caption("Dataset")
+            for i, name in enumerate(dd.DATASETS, start=1):
+                if cds[i].button(name, key=f"topds_{name}", use_container_width=True,
+                                 type="primary" if ds == name else "secondary"):
+                    set_ds(name)
+        if current in {"Overview", "Compare"}:
+            eng = current_engine()
+            with right:
+                ceng = st.columns(len(dd.ENGINES) + 1)
+                ceng[0].caption("OCR engine")
+                for i, name in enumerate(dd.ENGINES, start=1):
+                    if ceng[i].button(dd.ENGINE_LABELS[name], key=f"topeng_{name}",
+                                      use_container_width=True,
+                                      type="primary" if eng == name else "secondary"):
+                        set_eng(name)
+    st.divider()
+
+
+def _bar_html(fill_pct, model_segments=None):
+    """Render a Langfuse/Zeno-style failure-rate bar — optionally stacked by model."""
+    if model_segments:
+        total = sum(model_segments.values()) or 1
+        parts = []
+        for model, n in model_segments.items():
+            pct = 100 * n / total * (fill_pct / 100)
+            color = _MODEL_COLORS.get(model, "var(--accent)")
+            parts.append(f'<div class="seg" style="width:{pct:.2f}%;background:{color}"></div>')
+        return ('<div class="stack">' + "".join(parts) +
+                f'<div class="stack-rest" style="width:{max(0.0, 100 - fill_pct):.2f}%"></div></div>')
+    return (f'<div class="track"><div class="fill" style="width:{fill_pct:.1f}%"></div></div>')
+
+
+_MODEL_COLORS = {
+    "Phi-3": "#2DD4BF",
+    "Qwen2.5-3B": "#60A5FA",
+    "Llama-3.2-3B": "#FBBF24",
+    "Qwen2.5-VL-3B": "#C084FC",
+}
+
+
+def page_overview():
+    ds = current_dataset()
+    eng = current_engine()
+    k = dd.overview_kpis(ds, eng)
+
+    split_label = (f'full test split (n={k["n_per_cell"]})'
+                   if k["split"] == "full_test" else f'{k["n_per_cell"]}-receipt subset')
+    st.markdown(f"# Overview")
+    st.markdown(f'<p class="hero-sub">{ds} · {dd.ENGINE_LABELS[eng]} · '
+                f'{split_label} · prompt {k["prompt"]} · '
+                f'{k["shots"]}-shot · {k["ci"]}</p>', unsafe_allow_html=True)
     st.write("")
 
-    st.markdown("""
-    <div class="pipeline">
-      <div class="stage"><div class="ic">🧾</div><div class="nm">Receipt image</div><small>SROIE / CORD / upload</small></div>
-      <div class="arrow">→</div>
-      <div class="stage"><div class="ic">🔎</div><div class="nm">OCR</div><small>PaddleOCR / Tesseract</small></div>
-      <div class="arrow">→</div>
-      <div class="stage"><div class="ic">🧠</div><div class="nm">Small LLM</div><small>Phi-3 / Qwen / Llama (Q4)</small></div>
-      <div class="arrow">→</div>
-      <div class="stage"><div class="ic">✅</div><div class="nm">Validated JSON</div><small>4 fields, schema-checked</small></div>
-      <div class="arrow">→</div>
-      <div class="stage"><div class="ic">🏷️</div><div class="nm">Failure taxonomy</div><small>which stage failed, and why</small></div>
-    </div>
-    """, unsafe_allow_html=True)
-    st.caption("An OCR-free vision-language model (Qwen2.5-VL) can also read the image end-to-end, "
-               "skipping the OCR stage.")
+    # KPI row — real numbers from the committed JSONs
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric("Samples evaluated", f"{k['n_per_cell']}", f"{k['n_models']} models")
+    c2.metric("Overall failure rate", f"{k['overall_rate']:.1f}%",
+              f"{k['total_failures']} field failures")
+    c3.metric("Failure categories", f"{k['n_categories']}",
+              "OCR + LLM stages")
+    if k["best"]:
+        best_acc = k["best"]["all_fields_acc"]
+        delta = (f"{best_acc:.0f}% all-fields acc" if best_acc is not None else "")
+        c4.metric("Best model", k["best"]["model"], delta)
+
     st.write("")
 
-    c1, c2, c3 = st.columns(3)
-    cards = [
-        (c1, "🔍", "Extract & Explain", "Run one receipt and see every stage — OCR boxes, raw output, "
-         "validated JSON, failure tags, and which stage failed.", "Extract"),
-        (c2, "⚖️", "Compare models", "Run Phi-3, Qwen2.5-3B, Llama-3.2-3B and the OCR-free VLM side by "
-         "side on one receipt: output, correctness and speed.", "Compare"),
-        (c3, "📊", "Dataset Evaluation", "Score a single image, a built-in subset, or your own labelled "
-         "ZIP — accuracy with confidence intervals and taxonomy counts.", "Evaluate"),
-    ]
-    for col, icon, title, body, target in cards:
-        with col, st.container(border=True):
-            st.markdown(f'<div class="feature"><h4>{icon} {title}</h4></div>', unsafe_allow_html=True)
-            st.caption(body)
-            if st.button(f"Open {title.split()[0]}", key=f"home_{target}", use_container_width=True):
-                go(target)
+    # Headline note — top-3 categories' share
+    rows = dd.failure_rates_by_category(ds, eng)
+    if rows and k["total_failures"]:
+        top3_total = sum(r["total"] for r in rows[:3])
+        share = 100 * top3_total / k["total_failures"]
+        top_names = ", ".join(r["label"].lower() for r in rows[:3])
+        st.markdown(f'<div class="note">The top three failure categories — <b>{top_names}</b> '
+                    f'— account for <b>{share:.0f}%</b> of all errors across the {k["n_models"]} models.'
+                    f'</div>', unsafe_allow_html=True)
 
+    # Row 1: failure-rate bars + accuracy table
+    left, right = st.columns([1.3, 1])
+    with left, st.container(border=True):
+        st.markdown("##### Failure rate by category")
+        st.caption(f"Share of failures per category · colored by which model contributed · "
+                   f"{dd.ENGINE_LABELS[eng]} on {ds}")
+        if not rows:
+            st.info("No failure counts for this dataset/engine combination.")
+        else:
+            max_total = max(r["total"] for r in rows) or 1
+            html = ['<div class="bars-grid">']
+            for r in rows:
+                pct_of_max = 100 * r["total"] / max_total
+                stage_tag = ("ocr" if r["stage"] == "OCR" else "llm")
+                html.append(f'<div class="bname">{r["label"]} '
+                            f'<span class="stage-tag {stage_tag}">{r["stage"]}</span></div>')
+                html.append(_bar_html(pct_of_max, r["per_model"]))
+                html.append(f'<div class="bpct">{r["total"]}</div>')
+            html.append("</div>")
+            st.markdown("".join(html), unsafe_allow_html=True)
+
+            # Legend
+            legend_items = "".join(
+                f'<span><i style="background:{_MODEL_COLORS.get(m,"var(--accent)")}"></i>{m}</span>'
+                for m in dd.models_for(ds, eng))
+            st.markdown(f'<div class="engine-legend">{legend_items}</div>',
+                        unsafe_allow_html=True)
+
+    with right, st.container(border=True):
+        st.markdown("##### Model accuracy")
+        st.caption(f"All-fields and per-field match % · {ds} · {k['ci']}")
+        table = dd.model_accuracy_table(ds)
+        if table:
+            fields = ["company", "date", "address", "total"] if ds == "SROIE" else ["total"]
+            df_rows = []
+            for row in table:
+                r = {"Model": row["model"],
+                     "All fields %": row["all_fields"],
+                     "Schema %": row["schema_valid"]}
+                for f in fields:
+                    r[f"{f} %"] = row.get(f)
+                df_rows.append(r)
+            st.dataframe(pd.DataFrame(df_rows), hide_index=True, use_container_width=True)
+        else:
+            st.info("No accuracy data.")
+
+    # Row 2: per-model failure totals
     st.write("")
     with st.container(border=True):
-        st.markdown("#### Why this exists")
-        st.markdown(
-            "Cloud document-AI sends financial receipts to third-party servers. This project keeps the "
-            "whole pipeline **on one machine** with small **quantized** models, and studies *where and "
-            "why* they fail — a **failure taxonomy** that attributes each error to the OCR stage or the "
-            "LLM. The two-stage pipeline is interpretable; the OCR-free VLM is faster to reason about but "
-            "a black box. Open **Evaluate** for the measured results, or **Extract** for a live run.")
+        st.markdown("##### Total field failures per model")
+        st.caption(f"Lower is better · {dd.ENGINE_LABELS[eng]} on {ds}")
+        if k["models"]:
+            max_f = max(m["failures"] for m in k["models"]) or 1
+            html = ['<div class="model-bars">']
+            for m in k["models"]:
+                pct = 100 * m["failures"] / max_f
+                color = _MODEL_COLORS.get(m["model"], "var(--accent)")
+                html.append(
+                    f'<div class="mrow">'
+                    f'  <div class="mname">{m["model"]}</div>'
+                    f'  <div class="mtrack"><div class="mfill" '
+                    f'       style="width:{pct:.1f}%;background:{color}"></div></div>'
+                    f'  <div class="mpct">{m["failures"]} failures</div>'
+                    f'</div>')
+            html.append("</div>")
+            st.markdown("".join(html), unsafe_allow_html=True)
+
+
+def page_compare():
+    ds = current_dataset()
+    eng = current_engine()
+    models = dd.models_for(ds, eng)
+
+    st.markdown("# Compare models")
+    st.markdown(f'<p class="hero-sub">Side-by-side failure profile on {ds} · '
+                f'{dd.ENGINE_LABELS[eng]}</p>', unsafe_allow_html=True)
+    st.write("")
+
+    if len(models) < 2:
+        st.info("Need at least two models with failure data for this dataset/engine combination.")
+        return
+
+    c1, c2 = st.columns(2)
+    model_a = c1.selectbox("Model A", models, index=0, key="cmp_a")
+    default_b = 1 if len(models) > 1 else 0
+    model_b = c2.selectbox("Model B", models, index=default_b, key="cmp_b")
+    if model_a == model_b:
+        st.warning("Pick two different models to compare.")
+        return
+
+    c = dd.compare_models(ds, eng, model_a, model_b)
+
+    # Delta KPI row
+    k1, k2, k3 = st.columns(3)
+    with k1, st.container(border=True):
+        st.caption("ALL-FIELDS ACCURACY")
+        a_acc, b_acc = c["a"]["acc"], c["b"]["acc"]
+        if a_acc is not None and b_acc is not None:
+            winner = "A" if a_acc > b_acc else "B"
+            st.markdown(f'<div class="cmp-pair">'
+                        f'<div class="side a">{a_acc:.0f}%</div>'
+                        f'<div class="diff">{winner} +{abs(a_acc-b_acc):.0f} pp</div>'
+                        f'<div class="side b">{b_acc:.0f}%</div></div>',
+                        unsafe_allow_html=True)
+    with k2, st.container(border=True):
+        st.caption("TOTAL FIELD FAILURES")
+        st.markdown(f'<div class="cmp-pair">'
+                    f'<div class="side a">{c["a"]["failures"]}</div>'
+                    f'<div class="diff">Δ {c["diff_failures"]:+d}</div>'
+                    f'<div class="side b">{c["b"]["failures"]}</div></div>',
+                    unsafe_allow_html=True)
+    with k3, st.container(border=True):
+        st.caption("SCHEMA-VALID OUTPUT")
+        a_s = c["a"]["schema"]; b_s = c["b"]["schema"]
+        if a_s is not None and b_s is not None:
+            st.markdown(f'<div class="cmp-pair">'
+                        f'<div class="side a">{a_s:.0f}%</div>'
+                        f'<div class="diff">Δ {a_s - b_s:+.0f} pp</div>'
+                        f'<div class="side b">{b_s:.0f}%</div></div>',
+                        unsafe_allow_html=True)
+
+    st.write("")
+
+    # Grouped bar chart
+    with st.container(border=True):
+        st.markdown(f"##### Failures per category — {model_a} vs {model_b}")
+        st.caption("Each category shows two bars. Smaller is better.")
+        if not c["bars"]:
+            st.info("No shared categories with failures.")
+        else:
+            max_v = max(max(b["a"], b["b"]) for b in c["bars"]) or 1
+            html = ['<div class="grouped-grid">']
+            for b in c["bars"]:
+                html.append(f'<div class="gname">{b["label"]}</div>')
+                html.append(
+                    f'<div class="gpair">'
+                    f'  <div class="gbar a"><div class="gfill" style="width:{100*b["a"]/max_v:.1f}%"></div></div>'
+                    f'  <div class="gbar b"><div class="gfill" style="width:{100*b["b"]/max_v:.1f}%"></div></div>'
+                    f'</div>')
+                html.append(f'<div class="gvals"><span class="a">{b["a"]}</span>'
+                            f'<span class="b">{b["b"]}</span></div>')
+            html.append("</div>")
+            st.markdown("".join(html), unsafe_allow_html=True)
+            st.markdown(f'<div class="engine-legend">'
+                        f'<span><i style="background:var(--c-a)"></i>{model_a}</span>'
+                        f'<span><i style="background:var(--c-b)"></i>{model_b}</span></div>',
+                        unsafe_allow_html=True)
+
+    st.write("")
+
+    # Wins / losses cards
+    c1, c2 = st.columns(2)
+    with c1, st.container(border=True):
+        st.markdown(f"##### {model_a} wins")
+        st.caption(f"Categories where {model_a} has materially fewer failures")
+        if c["wins_a"]:
+            for w in c["wins_a"]:
+                st.markdown(f'- **{w["label"]}** — {model_a} {w["a"]} vs {model_b} {w["b"]}  '
+                            f'({w["b"] - w["a"]:+d} fewer)')
+        else:
+            st.caption("_No material wins._")
+    with c2, st.container(border=True):
+        st.markdown(f"##### {model_b} wins")
+        st.caption(f"Categories where {model_b} has materially fewer failures")
+        if c["wins_b"]:
+            for w in c["wins_b"]:
+                st.markdown(f'- **{w["label"]}** — {model_b} {w["b"]} vs {model_a} {w["a"]}  '
+                            f'({w["a"] - w["b"]:+d} fewer)')
+        else:
+            st.caption("_No material wins._")
+
+
+def page_browse():
+    st.markdown("# Browse failures")
+    st.markdown('<p class="hero-sub">Reviewed failure samples from the committed taxonomy '
+                '(review_v1.csv) · 50 cases checked against the image by a human reviewer.</p>',
+                unsafe_allow_html=True)
+    st.write("")
+
+    filters = dd.browse_filters()
+    ds = current_dataset()
+
+    c1, c2, c3 = st.columns(3)
+    engine = c1.selectbox("Engine", ["(any)"] + filters["engines"], key="br_eng")
+    model = c2.selectbox("Model", ["(any)"] + filters["models"], key="br_mod")
+    category = c3.selectbox("Category", ["(any)"] + filters["categories"], key="br_cat")
+
+    rows = dd.browse_failures(
+        dataset=ds,
+        engine=None if engine == "(any)" else engine,
+        model=None if model == "(any)" else model,
+        category=None if category == "(any)" else category,
+    )
+
+    st.caption(f"Showing {len(rows)} reviewed failure cases on {ds}.")
+    st.write("")
+
+    # OCR sub-kind breakdown — from the manual review only (the automatic tagger
+    # keeps one value_not_in_ocr bucket and cannot split these apart).
+    sub = dd.ocr_subkind_counts(ds)
+    if sub:
+        with st.container(border=True):
+            st.markdown("##### OCR sub-kinds in the reviewed cases")
+            st.caption("How the OCR-stage misses break down on " + ds +
+                       ". From the 50-case manual review — these five sub-kinds are a "
+                       "human refinement of value_not_in_ocr, not an automatic count.")
+            max_c = max(r["count"] for r in sub) or 1
+            html = ['<div class="model-bars">']
+            for r in sub:
+                pct = 100 * r["count"] / max_c
+                html.append(
+                    f'<div class="mrow">'
+                    f'  <div class="mname">{r["label"]}</div>'
+                    f'  <div class="mtrack"><div class="mfill" '
+                    f'       style="width:{pct:.1f}%;background:#FBBF24"></div></div>'
+                    f'  <div class="mpct">{r["count"]} case(s)</div>'
+                    f'</div>')
+            html.append("</div>")
+            st.markdown("".join(html), unsafe_allow_html=True)
+        st.write("")
+
+    if not rows:
+        st.info("No reviewed failures match the selected filters.")
+        return
+
+    # Grid of 3 per row
+    for i in range(0, len(rows), 3):
+        cols = st.columns(3)
+        for col, r in zip(cols, rows[i:i + 3]):
+            with col, st.container(border=True):
+                stage = "OCR" if "value_not_in_ocr" in r.get("reviewed_category", "") else "LLM"
+                tag_class = "tag" if stage == "LLM" else "tag warn"
+                st.markdown(
+                    f'<div class="sample-head">'
+                    f'  <span class="pin">#{r.get("receipt_id","?")[:12]}</span>'
+                    f'  <span class="{tag_class}">{stage}</span>'
+                    f'</div>', unsafe_allow_html=True)
+                st.markdown(f"**Field:** `{r.get('field','?')}` · "
+                            f"**Engine:** {r.get('engine','?')} · "
+                            f"**Model:** {r.get('model','?')}")
+                st.markdown(f"**Category:** `{r.get('reviewed_category','?')}`")
+                subk = (r.get("ocr_subkind") or "").strip()
+                if stage == "OCR" and subk:
+                    st.markdown(f"**OCR sub-kind:** `{subk}`")
+                note = r.get("note") or "—"
+                st.caption(note[:280] + ("…" if len(note) > 280 else ""))
 
 
 def main():
     st.markdown(_CSS, unsafe_allow_html=True)
     sidebar()
+    topnav()
     page = current_page()
-    if page == "Home":
-        home()
+    if page == "Overview":
+        page_overview()
+    elif page == "Compare":
+        page_compare()
+    elif page == "Browse":
+        page_browse()
     elif page == "Extract":
         tab_extract()
-    elif page == "Compare":
+    elif page == "Live compare":
         tab_compare()
     else:
         tab_evaluate()
