@@ -1,0 +1,45 @@
+@import "tailwindcss";
+
+/* Design tokens — teal on deep slate. Change these to restyle the whole app. */
+:root {
+  --bg: #0B1220;
+  --panel: #111827;
+  --border: #1F2937;
+  --text: #E5E7EB;
+  --muted: #9CA3AF;
+  --accent: #2DD4BF;
+  --accent-soft: rgba(45, 212, 191, 0.14);
+  --track: #1F2937;
+  --amber: #FBBF24;
+  --indigo: #A5B4FC;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: ui-sans-serif, system-ui, "Segoe UI", Inter, Roboto, sans-serif;
+  font-size: 14px;
+}
+
+/* small reusable pieces (layout is done with Tailwind utilities in the JSX) */
+.card { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; }
+.muted { color: var(--muted); }
+.accent { color: var(--accent); }
+.pill { font-size: 10px; padding: 2px 8px; border-radius: 999px; font-weight: 700;
+        letter-spacing: 0.04em; text-transform: uppercase; }
+.pill-ocr { background: rgba(251,191,36,0.15); color: var(--amber); }
+.pill-llm { background: rgba(129,140,248,0.15); color: var(--indigo); }
+.track { height: 10px; background: var(--track); border-radius: 999px; overflow: hidden; }
+.fill { height: 100%; border-radius: 999px; }
+.nav { display: block; padding: 8px 12px; border-radius: 8px; color: var(--text);
+       text-decoration: none; font-weight: 500; }
+.nav:hover { background: var(--track); }
+.nav.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.chip { padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border);
+        background: transparent; color: var(--text); cursor: pointer; font-size: 13px; }
+.chip.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 600; font-size: 12px; }
