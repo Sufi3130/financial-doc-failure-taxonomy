@@ -1,0 +1,6 @@
+# Web backend (api/main.py). Not needed for the pipeline, the tests, or the
+# Streamlit app. pip install -r requirements-web.txt
+fastapi==0.120.4
+uvicorn==0.38.0
+httpx==0.28.1  # also used by the TestClient in tests/test_api.py
+python-multipart==0.0.20  # file uploads (api evaluate-upload)

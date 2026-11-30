@@ -40,3 +40,22 @@ models/
 logs/
 runs/
 *.log
+
+# Local-only notes and private context (never commit)
+*.local.md
+*.local.json
+thesis/
+
+# Coverage + taxonomy run outputs
+.coverage
+evaluation/failure_taxonomy/tags/
+
+# Full-test manifests carry ground-truth labels (same policy as subset_*/manifest)
+evaluation/datasets/**/full_test.jsonl
+
+# Web frontend build output and deps
+web/node_modules/
+web/dist/
+
+# Generated test artifact
+sample_receipts.zip

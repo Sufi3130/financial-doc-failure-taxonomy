@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Failure Taxonomy — Home mockup</title>
+<style>
+  :root {
+    --bg: #FAFAFA;
+    --panel: #FFFFFF;
+    --border: #E5E7EB;
+    --text: #111827;
+    --muted: #6B7280;
+    --accent: #0F766E;
+    --accent-soft: #CCFBF1;
+    --danger: #B91C1C;
+    --warn: #B45309;
+    --ok: #065F46;
+    --shadow: 0 1px 2px rgba(17,24,39,0.04);
+    --font: ui-sans-serif, -apple-system, "Segoe UI", Inter, Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  html, body { background: var(--bg); color: var(--text); font-family: var(--font); margin: 0; font-size: 15px; line-height: 1.5; }
+  .app { display: grid; grid-template-columns: 240px 1fr; min-height: 100vh; }
+
+  /* ---------- Sidebar ---------- */
+  aside { background: var(--panel); border-right: 1px solid var(--border); padding: 20px 16px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 15px; margin-bottom: 20px; }
+  .brand-mark { width: 26px; height: 26px; border-radius: 6px; background: var(--accent); display: grid; place-items: center; color: white; font-weight: 700; font-size: 13px; }
+  .nav-group { margin-top: 16px; }
+  .nav-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 6px 4px; }
+  .nav a { display: block; padding: 7px 10px; border-radius: 6px; color: var(--text); text-decoration: none; font-size: 14px; }
+  .nav a.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .nav a:hover:not(.active) { background: #F3F4F6; }
+
+  /* Slice sidebar section (Zeno pattern) */
+  .slice-group { margin-top: 20px; }
+  .slice-group h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 8px 4px; font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 12.5px; margin: 2px 2px; color: var(--text); background: var(--panel); cursor: pointer; }
+  .chip.on { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+
+  /* ---------- Main ---------- */
+  main { padding: 24px 32px; max-width: 1280px; }
+  header.page { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 20px; }
+  header.page h1 { font-size: 22px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+  header.page .meta { color: var(--muted); font-size: 13px; }
+
+  /* KPI tiles */
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 20px; }
+  .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; box-shadow: var(--shadow); }
+  .kpi .label { font-size: 12.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .kpi .value { font-variant-numeric: tabular-nums; font-size: 26px; font-weight: 700; margin-top: 4px; }
+  .kpi .delta { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+  .delta.down { color: var(--ok); }
+  .delta.up { color: var(--danger); }
+
+  /* Cards + grid */
+  .grid-2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-bottom: 18px; }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 18px 20px; box-shadow: var(--shadow); }
+  .card h3 { margin: 0 0 4px; font-size: 14.5px; font-weight: 600; }
+  .card .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 14px; }
+
+  /* Failure-rate bar chart (Langfuse pattern) */
+  .bars { display: grid; grid-template-columns: 180px 1fr 56px; gap: 10px; align-items: center; row-gap: 8px; }
+  .bars .name { font-size: 13.5px; }
+  .bars .track { height: 10px; background: #F3F4F6; border-radius: 999px; overflow: hidden; }
+  .bars .fill { height: 100%; background: var(--accent); border-radius: 999px; }
+  .bars .pct { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--text); text-align: right; }
+
+  /* Engine comparison table */
+  table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+  th { font-weight: 600; color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; }
+  td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  tr:last-child td { border-bottom: none; }
+
+  /* Sample cards (Zeno pattern) */
+  .samples { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .sample { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; background: var(--panel); }
+  .sample .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+  .tag { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #FEF2F2; color: var(--danger); font-weight: 600; }
+  .tag.warn { background: #FFFBEB; color: var(--warn); }
+  .sample .row { font-size: 13px; margin: 4px 0; }
+  .sample .row .k { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .sample .row .v { font-family: var(--mono); font-size: 12.5px; background: #F9FAFB; padding: 4px 6px; border-radius: 4px; display: block; margin-top: 2px; white-space: pre-wrap; word-break: break-word; }
+  .diff-del { background: #FEE2E2; text-decoration: line-through; }
+  .diff-add { background: #D1FAE5; }
+
+  .legend { color: var(--muted); font-size: 12px; margin-top: 10px; }
+
+  /* Note */
+  .note { background: #ECFEFF; border: 1px solid #A5F3FC; color: #164E63; padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 18px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside>
+    <div class="brand"><div class="brand-mark">F</div> Failure Taxonomy</div>
+
+    <div class="nav-group">
+      <p class="nav-title">Pages</p>
+      <nav class="nav">
+        <a href="#" class="active">Overview</a>
+        <a href="#">Compare engines</a>
+        <a href="#">Browse samples</a>
+        <a href="#">Confusion matrix</a>
+        <a href="#">Methodology</a>
+      </nav>
+    </div>
+
+    <div class="slice-group">
+      <h4>Engines</h4>
+      <span class="chip on">Tesseract</span>
+      <span class="chip on">PaddleOCR</span>
+      <span class="chip on">Qwen-VL</span>
+      <span class="chip">Phi-3</span>
+    </div>
+
+    <div class="slice-group">
+      <h4>Dataset</h4>
+      <span class="chip on">SROIE</span>
+      <span class="chip">CORD</span>
+    </div>
+
+    <div class="slice-group">
+      <h4>Document type</h4>
+      <span class="chip">Printed</span>
+      <span class="chip">Handwritten</span>
+      <span class="chip">Rotated</span>
+      <span class="chip">Low-res</span>
+    </div>
+  </aside>
+
+  <main>
+    <header class="page">
+      <div>
+        <h1>Failure taxonomy — Overview</h1>
+        <div class="meta">SROIE · 626 samples · 4 engines · updated 2026-11-24</div>
+      </div>
+      <div class="meta">Thesis M3</div>
+    </header>
+
+    <div class="note">The top three failure categories (currency misread, missing total line, date format) account for 72% of all errors across engines.</div>
+
+    <!-- KPI row -->
+    <div class="kpis">
+      <div class="kpi">
+        <div class="label">Samples evaluated</div>
+        <div class="value">626</div>
+        <div class="delta">full SROIE test split</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Overall failure rate</div>
+        <div class="value">34.2%</div>
+        <div class="delta down">−6.1 pp vs. baseline</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Categories</div>
+        <div class="value">9</div>
+        <div class="delta">3 OCR · 4 SLM · 2 joint</div>
+      </div>
+      <div class="kpi">
+        <div class="label">Best engine</div>
+        <div class="value">Qwen-VL</div>
+        <div class="delta">24.1% failure rate</div>
+      </div>
+    </div>
+
+    <!-- Row 1: Failure rate bars + engine table -->
+    <div class="grid-2">
+      <div class="card">
+        <h3>Failure rate by category</h3>
+        <div class="sub">Share of samples that trigger each category · all engines combined</div>
+        <div class="bars">
+          <div class="name">Currency misread</div><div class="track"><div class="fill" style="width:58%"></div></div><div class="pct">58%</div>
+          <div class="name">Missing total line</div><div class="track"><div class="fill" style="width:41%"></div></div><div class="pct">41%</div>
+          <div class="name">Date format error</div><div class="track"><div class="fill" style="width:33%"></div></div><div class="pct">33%</div>
+          <div class="name">Hallucinated field</div><div class="track"><div class="fill" style="width:22%"></div></div><div class="pct">22%</div>
+          <div class="name">Rotated text drop</div><div class="track"><div class="fill" style="width:18%"></div></div><div class="pct">18%</div>
+          <div class="name">Vendor confusion</div><div class="track"><div class="fill" style="width:14%"></div></div><div class="pct">14%</div>
+          <div class="name">Trailing noise</div><div class="track"><div class="fill" style="width:9%"></div></div><div class="pct">9%</div>
+          <div class="name">Line-break merge</div><div class="track"><div class="fill" style="width:6%"></div></div><div class="pct">6%</div>
+          <div class="name">JSON shape invalid</div><div class="track"><div class="fill" style="width:3%"></div></div><div class="pct">3%</div>
+        </div>
+        <div class="legend">Click a category to open its sample browser.</div>
+      </div>
+
+      <div class="card">
+        <h3>By engine</h3>
+        <div class="sub">Failure rate per engine · sortable</div>
+        <table>
+          <thead><tr><th>Engine</th><th class="num">Failure %</th><th class="num">CER</th><th class="num">ms / img</th></tr></thead>
+          <tbody>
+            <tr><td>Qwen2.5-VL-3B</td><td class="num">24.1</td><td class="num">0.09</td><td class="num">820</td></tr>
+            <tr><td>PaddleOCR + Phi-3</td><td class="num">31.7</td><td class="num">0.13</td><td class="num">410</td></tr>
+            <tr><td>Tesseract + Phi-3</td><td class="num">38.9</td><td class="num">0.19</td><td class="num">280</td></tr>
+            <tr><td>Tesseract + Llama-3.2</td><td class="num">41.2</td><td class="num">0.19</td><td class="num">290</td></tr>
+          </tbody>
+        </table>
+        <div class="legend">Values are placeholders for the mockup.</div>
+      </div>
+    </div>
+
+    <!-- Row 2: Sample browser -->
+    <div class="card">
+      <h3>Failing samples — "Currency misread"</h3>
+      <div class="sub">3 of 362 samples · compare ground truth vs. engine output</div>
+      <div class="samples">
+
+        <div class="sample">
+          <div class="tags"><span class="tag">currency</span><span class="tag warn">line-break</span></div>
+          <div class="row"><span class="k">Reference</span><span class="v">TOTAL  RM 12.50</span></div>
+          <div class="row"><span class="k">Tesseract + Phi-3</span><span class="v">TOTAL  RM 1250 <span class="diff-del">(no dot)</span></span></div>
+          <div class="row"><span class="k">Qwen-VL</span><span class="v">TOTAL  RM <span class="diff-add">12.50</span></span></div>
+        </div>
+
+        <div class="sample">
+          <div class="tags"><span class="tag">currency</span></div>
+          <div class="row"><span class="k">Reference</span><span class="v">GRAND TOTAL  S$ 8.40</span></div>
+          <div class="row"><span class="k">Tesseract + Phi-3</span><span class="v">GRAND TOTAL  <span class="diff-del">S 8.40</span></span></div>
+          <div class="row"><span class="k">Qwen-VL</span><span class="v">GRAND TOTAL  <span class="diff-add">S$ 8.40</span></span></div>
+        </div>
+
+        <div class="sample">
+          <div class="tags"><span class="tag">currency</span><span class="tag warn">rotated</span></div>
+          <div class="row"><span class="k">Reference</span><span class="v">TOTAL  ₹ 199.00</span></div>
+          <div class="row"><span class="k">Tesseract + Phi-3</span><span class="v">TOTAL  <span class="diff-del">7 199.00</span></span></div>
+          <div class="row"><span class="k">Qwen-VL</span><span class="v">TOTAL  <span class="diff-del">Rs 199.00</span></span></div>
+        </div>
+
+      </div>
+      <div class="legend">Showing 3. View all 362 →</div>
+    </div>
+
+  </main>
+</div>
+</body>
+</html>
